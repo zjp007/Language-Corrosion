@@ -26,6 +26,10 @@
   padding: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   width: 100vw;
   height: 100vh;
@@ -798,11 +802,17 @@ body.lang-zh .s1-tokens {
   color: rgba(244, 249, 252, 0.94);
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
   letter-spacing: 0.04em;
+  line-height: 1.45;
   opacity: 0;
   filter: blur(5px);
-  max-width: 44%;
+  max-width: 46%;
   pointer-events: none;
   transition: none;
+}
+
+.window-thought .wt-unit {
+  display: inline;
+  vertical-align: baseline;
 }
 
 /* Exact 6-second lifecycle: 2s fade-in -> 1s stay -> 3s fade-out */
@@ -954,7 +964,7 @@ body.lang-zh .s1-tokens {
 .cake-wrapper {
   position: relative;
   z-index: 5;
-  width: clamp(190px, 23vw, 310px);
+  width: clamp(260px, 31vw, 430px);
   pointer-events: none;
 }
 
@@ -1115,12 +1125,22 @@ body.lang-zh .s1-tokens {
 
 .spam-card {
   position: absolute;
-  width: clamp(180px, 21vw, 275px);
+  width: clamp(195px, 21vw, 275px);
   aspect-ratio: 4 / 3;
   display: flex;
   align-items: center;
   justify-content: center;
   animation: cardPopIn 0.42s var(--ease-cinematic) both;
+}
+
+.spam-card.card-type-1 {
+  width: clamp(185px, 19vw, 245px);
+  aspect-ratio: 1 / 1;
+}
+
+.spam-card.card-type-3 {
+  width: clamp(165px, 17vw, 220px);
+  aspect-ratio: 1092 / 1441;
 }
 
 .spam-card img {
@@ -1135,13 +1155,39 @@ body.lang-zh .s1-tokens {
 .spam-card-text {
   position: relative;
   z-index: 2;
-  max-width: 66%;
+  max-width: 58%;
+  padding: 4px 6px;
   text-align: center;
-  font-size: clamp(13px, 1.2vw, 17px);
+  font-size: clamp(11px, 1.05vw, 15px);
   font-weight: 500;
   color: #9e3d5a;
   line-height: 1.35;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.spam-card.card-type-0 .spam-card-text {
+  max-width: 54%;
+  margin-right: 10%;
+  margin-bottom: 8%;
+}
+
+.spam-card.card-type-1 .spam-card-text {
+  max-width: 58%;
+  margin-top: 10%;
+  margin-left: 6%;
+}
+
+.spam-card.card-type-2 .spam-card-text {
+  max-width: 56%;
+  margin-top: 4%;
+  margin-right: 8%;
+}
+
+.spam-card.card-type-3 .spam-card-text {
+  max-width: 60%;
+  margin-bottom: 18%;
 }
 
 @keyframes cardPopIn {

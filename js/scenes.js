@@ -464,6 +464,8 @@
     let typedChars = 0;
     let fogImg = null;
     let fogCtx = null;
+    let wipeStrokes = []; // { x, y, r, bornAt }
+    const STROKE_LIFE_MS = 5500;
 
     const elViewport = document.getElementById('s3-viewport');
     const elAssembly = document.getElementById('s3-glass-assembly');
@@ -485,18 +487,66 @@
       { left: '34%', top: '74%' }
     ];
 
+    function renderStyledThought(node, txt) {
+      node.innerHTML = '';
+      const isZh = I18N.getLanguage() === 'zh';
+      const units = isZh ? Array.from(txt) : txt.split(/(\s+)/);
+
+      // Collect indices of real characters (zh) or real words (en)
+      const candidates = [];
+      units.forEach((u, idx) => {
+        if (isZh) {
+          if (/[\u4e00-\u9fffA-Za-z0-9]/.test(u)) candidates.push(idx);
+        } else {
+          if (u.trim().length > 0) candidates.push(idx);
+        }
+      });
+
+      // Shuffle candidates to randomly pick some larger and some smaller
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = candidates[i];
+        candidates[i] = candidates[j];
+        candidates[j] = tmp;
+      }
+
+      const largeCount = Math.max(1, Math.min(3, Math.floor(candidates.length * 0.28)));
+      const smallCount = Math.max(1, Math.min(3, Math.floor(candidates.length * 0.28)));
+      const largeSet = new Set(candidates.slice(0, largeCount));
+      const smallSet = new Set(candidates.slice(largeCount, largeCount + smallCount));
+
+      units.forEach((u, idx) => {
+        if (!isZh && /^\s+$/.test(u)) {
+          node.appendChild(document.createTextNode(u));
+          return;
+        }
+        const span = document.createElement('span');
+        span.className = 'wt-unit';
+        span.textContent = u;
+        if (largeSet.has(idx)) {
+          const scale = 1.32 + Math.random() * 0.24;
+          span.style.fontSize = `${scale.toFixed(2)}em`;
+        } else if (smallSet.has(idx)) {
+          const scale = 0.68 + Math.random() * 0.14;
+          span.style.fontSize = `${scale.toFixed(2)}em`;
+        }
+        node.appendChild(span);
+      });
+    }
+
     function buildThoughts() {
       const list = I18N.t('s3.thoughts');
       const existing = elThoughts.querySelectorAll('.window-thought');
       if (existing.length === list.length) {
-        existing.forEach((node, i) => { node.textContent = list[i]; });
+        existing.forEach((node, i) => { renderStyledThought(node, list[i]); });
         return;
       }
       elThoughts.innerHTML = '';
       list.forEach((txt, i) => {
         const div = document.createElement('div');
         div.className = 'window-thought';
-        div.textContent = txt;
+        div.dataset.idx = String(i);
+        renderStyledThought(div, txt);
         div.style.left = THOUGHT_POS[i % THOUGHT_POS.length].left;
         div.style.top = THOUGHT_POS[i % THOUGHT_POS.length].top;
         div.dataset.cooldownUntil = '0';
@@ -509,6 +559,7 @@
       const w = elCanvas.width, h = elCanvas.height;
       fogCtx.globalCompositeOperation = 'source-over';
       fogCtx.globalAlpha = 1;
+      fogCtx.clearRect(0, 0, w, h);
       if (fogImg && fogImg.complete && fogImg.naturalWidth > 0) {
         // Cover-fit fog image
         const scale = Math.max(w / fogImg.naturalWidth, h / fogImg.naturalHeight);
@@ -526,20 +577,42 @@
       elCanvas.width = Math.max(320, Math.round(rect.width));
       elCanvas.height = Math.max(200, Math.round(rect.height));
       fogCtx = elCanvas.getContext('2d');
+      wipeStrokes = [];
       drawFullFog();
     }
 
     function regrowLoop() {
       if (!active || phase !== 'wipe') return;
-      if (fogCtx && fogImg && fogImg.complete && fogImg.naturalWidth > 0) {
-        const w = elCanvas.width, h = elCanvas.height;
-        const scale = Math.max(w / fogImg.naturalWidth, h / fogImg.naturalHeight);
-        const dw = fogImg.naturalWidth * scale;
-        const dh = fogImg.naturalHeight * scale;
-        fogCtx.globalCompositeOperation = 'source-over';
-        fogCtx.globalAlpha = 0.011;
-        fogCtx.drawImage(fogImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        fogCtx.globalAlpha = 1;
+      if (fogCtx) {
+        const now = performance.now();
+        // Drop expired strokes
+        wipeStrokes = wipeStrokes.filter((s) => now - s.bornAt < STROKE_LIFE_MS);
+
+        // Redraw untouched fog image cleanly each frame (zero green/blue quantization drift)
+        drawFullFog();
+
+        // Carve out active strokes purely via alpha mask
+        if (wipeStrokes.length > 0) {
+          fogCtx.save();
+          fogCtx.globalCompositeOperation = 'destination-out';
+          for (let i = 0; i < wipeStrokes.length; i++) {
+            const s = wipeStrokes[i];
+            const ageRatio = (now - s.bornAt) / STROKE_LIFE_MS;
+            const remain = Math.max(0, 1 - ageRatio);
+            const alpha = remain * remain; // smooth condensation back to fog
+            if (alpha <= 0.01) continue;
+
+            const grad = fogCtx.createRadialGradient(s.x, s.y, s.r * 0.2, s.x, s.y, s.r);
+            grad.addColorStop(0, `rgba(0,0,0,${(0.95 * alpha).toFixed(3)})`);
+            grad.addColorStop(0.6, `rgba(0,0,0,${(0.48 * alpha).toFixed(3)})`);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            fogCtx.fillStyle = grad;
+            fogCtx.beginPath();
+            fogCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            fogCtx.fill();
+          }
+          fogCtx.restore();
+        }
       }
       regrowRaf = requestAnimationFrame(regrowLoop);
     }
@@ -558,6 +631,7 @@
 
     function triggerThoughtAt(clientX, clientY) {
       const now = Date.now();
+      const list = I18N.t('s3.thoughts');
       elThoughts.querySelectorAll('.window-thought').forEach((node) => {
         const until = Number(node.dataset.cooldownUntil || '0');
         if (now < until) return;
@@ -569,6 +643,8 @@
           clientY >= r.top - pad &&
           clientY <= r.bottom + pad
         ) {
+          const idx = Number(node.dataset.idx || '0');
+          if (list[idx]) renderStyledThought(node, list[idx]);
           node.dataset.cooldownUntil = String(now + 6100);
           node.classList.remove('lifecycle-active');
           void node.offsetWidth;
@@ -583,18 +659,14 @@
       const x = ((e.clientX - rect.left) / rect.width) * elCanvas.width;
       const y = ((e.clientY - rect.top) / rect.height) * elCanvas.height;
 
-      const radius = 52;
-      fogCtx.save();
-      fogCtx.globalCompositeOperation = 'destination-out';
-      const grad = fogCtx.createRadialGradient(x, y, radius * 0.25, x, y, radius);
-      grad.addColorStop(0, 'rgba(0,0,0,0.95)');
-      grad.addColorStop(0.65, 'rgba(0,0,0,0.45)');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      fogCtx.fillStyle = grad;
-      fogCtx.beginPath();
-      fogCtx.arc(x, y, radius, 0, Math.PI * 2);
-      fogCtx.fill();
-      fogCtx.restore();
+      // Avoid overly dense duplicate points
+      const last = wipeStrokes[wipeStrokes.length - 1];
+      if (!last || Math.hypot(x - last.x, y - last.y) > 8) {
+        wipeStrokes.push({ x, y, r: 54, bornAt: performance.now() });
+        if (wipeStrokes.length > 260) {
+          wipeStrokes.shift();
+        }
+      }
 
       hasWiped = true;
       triggerThoughtAt(e.clientX, e.clientY);
@@ -765,7 +837,7 @@
     const CARD_ASSETS = [
       'Assets/images/粉色撕纸上的百合与纸夹.png',
       'Assets/images/黄紫星星粉色胶带便签.png',
-      'Assets/images/米色线格纸与赭色胶带.png',
+      'Assets/images/便签3.png',
       'Assets/images/五款纸艺拼贴透明素材集.png'
     ];
 
@@ -869,10 +941,11 @@
       SoundFX.playCardPop();
       const wishes = I18N.t('s4.safeWishes');
       const wishIdx = (spamCount - 1) % wishes.length;
-      const asset = CARD_ASSETS[(spamCount - 1) % CARD_ASSETS.length];
+      const assetIdx = (spamCount - 1) % CARD_ASSETS.length;
+      const asset = CARD_ASSETS[assetIdx];
 
       const card = document.createElement('div');
-      card.className = 'spam-card';
+      card.className = `spam-card card-type-${assetIdx}`;
       const rot = (Math.random() - 0.5) * 34;
       card.style.setProperty('--r', `${rot.toFixed(1)}deg`);
       card.dataset.wishIdx = String(wishIdx);
@@ -972,7 +1045,7 @@
      ======================================================= */
   Scenes[5] = (function () {
     let active = false;
-    let stage = 'question'; // 'question' | 'typing' | 'ball' | 'rebuttal' | 'finale'
+    let stage = 'introBall'; // 'introBall' | 'question' | 'typing' | 'ball' | 'rebuttal' | 'finale'
     let completedLines = 0;
     let currentLineRatio = 0; // 0..1 progress within current defense line
     let ballTimer = null;
@@ -982,9 +1055,11 @@
     const elCreases = document.getElementById('s5-creases');
     const elQuestion = document.getElementById('s5-question');
     const elTyping = document.getElementById('s5-typing');
+    const elReplyPrefixLabel = document.querySelector('#s5-reply-prefix [data-i18n]');
     const elLines = document.getElementById('s5-lines');
     const elRebuttal = document.getElementById('s5-rebuttal');
     const elBallWrap = document.getElementById('s5-ball-wrap');
+    const elClockStamp = elBallWrap ? elBallWrap.querySelector('.clock-stamp') : null;
     const elFinale = document.getElementById('s5-finale');
     const elReturnBtn = document.getElementById('s5-return-btn');
 
@@ -1019,6 +1094,7 @@
 
     function renderTypedLines() {
       const defenses = I18N.t('s5.defenses');
+      if (elReplyPrefixLabel) elReplyPrefixLabel.textContent = I18N.t('s5.replyPrefix');
       elLines.innerHTML = '';
 
       for (let i = 0; i < completedLines; i++) {
@@ -1043,9 +1119,51 @@
       renderCreases(completedLines);
     }
 
+    function showIntroBall() {
+      if (ballTimer) clearTimeout(ballTimer);
+      stage = 'introBall';
+      completedLines = 0;
+      currentLineRatio = 0;
+
+      elPaper.hidden = true;
+      elPaper.style.opacity = '1';
+      elPaper.style.transform = DEFORMS[0];
+      elPaper.classList.remove('tape-snap', 'collapsing');
+      elCreases.innerHTML = '';
+
+      elQuestion.hidden = true;
+      elTyping.hidden = true;
+      elRebuttal.hidden = true;
+      elFinale.hidden = true;
+      elReturnBtn.hidden = true;
+
+      elBallWrap.hidden = false;
+      if (elClockStamp) elClockStamp.hidden = true;
+      elGuide.textContent = I18N.t('s5.guideIntroBall');
+    }
+
+    function unfoldIntroToQuestion() {
+      stage = 'question';
+      SoundFX.playPaperCrumple(false);
+      elBallWrap.hidden = true;
+      elPaper.hidden = false;
+      elPaper.style.opacity = '1';
+      elPaper.style.transform = DEFORMS[0];
+      elPaper.classList.remove('tape-snap', 'collapsing');
+      elCreases.innerHTML = '';
+
+      elQuestion.textContent = I18N.t('s5.question');
+      elQuestion.hidden = false;
+      elTyping.hidden = true;
+      elRebuttal.hidden = true;
+      elFinale.hidden = true;
+      elGuide.textContent = I18N.t('s5.guideClick');
+    }
+
     function enterTypingStage() {
       stage = 'typing';
       elQuestion.hidden = true;
+      elRebuttal.hidden = true;
       elTyping.hidden = false;
       elGuide.textContent = I18N.t('s5.guideType');
       renderTypedLines();
@@ -1087,7 +1205,9 @@
       setTimeout(() => {
         if (!active || stage !== 'ball') return;
         elPaper.hidden = true;
+        elTyping.hidden = true;
         elBallWrap.hidden = false;
+        if (elClockStamp) elClockStamp.hidden = false;
 
         ballTimer = setTimeout(() => {
           if (active && stage === 'ball') unfoldToRebuttal();
@@ -1100,9 +1220,11 @@
       stage = 'rebuttal';
       elBallWrap.hidden = true;
       elPaper.hidden = false;
+      elPaper.style.opacity = '1';
       elPaper.classList.remove('tape-snap', 'collapsing');
       elPaper.style.transform = 'scale(1) rotate(0deg) skew(0deg, 0deg)';
       elCreases.innerHTML = '';
+      elQuestion.hidden = true;
       elTyping.hidden = true;
       elRebuttal.hidden = false;
       elGuide.textContent = I18N.t('s5.guideRebuttal');
@@ -1126,8 +1248,9 @@
       elPaper.style.opacity = '0';
       elGuide.textContent = '';
       setTimeout(() => {
-        if (!active) return;
+        if (!active || stage !== 'finale') return;
         elPaper.hidden = true;
+        elFinale.textContent = I18N.t('s5.finale');
         elFinale.hidden = false;
         elReturnBtn.hidden = false;
         global.App.markVisited(5);
@@ -1139,7 +1262,10 @@
       if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (['Shift', 'Control', 'Alt', 'Meta', 'Escape', 'Tab'].includes(e.key)) return;
 
-      if (stage === 'question') {
+      if (stage === 'introBall') {
+        e.preventDefault();
+        unfoldIntroToQuestion();
+      } else if (stage === 'question') {
         e.preventDefault();
         enterTypingStage();
       } else if (stage === 'typing') {
@@ -1158,8 +1284,14 @@
       if (!active) return;
       if (e.target.closest('button')) return;
 
-      if (stage === 'question') {
-        enterTypingStage();
+      if (stage === 'introBall') {
+        if (e.target.closest('#s5-ball-wrap')) {
+          unfoldIntroToQuestion();
+        }
+      } else if (stage === 'question') {
+        if (e.target.closest('#s5-paper')) {
+          enterTypingStage();
+        }
       } else if (stage === 'typing') {
         advanceTyping();
       } else if (stage === 'ball') {
@@ -1176,24 +1308,7 @@
     return {
       enter() {
         active = true;
-        stage = 'question';
-        completedLines = 0;
-        currentLineRatio = 0;
-        if (ballTimer) clearTimeout(ballTimer);
-
-        elPaper.hidden = false;
-        elPaper.style.opacity = '1';
-        elPaper.style.transform = DEFORMS[0];
-        elPaper.classList.remove('tape-snap', 'collapsing');
-        elCreases.innerHTML = '';
-
-        elQuestion.hidden = false;
-        elTyping.hidden = true;
-        elRebuttal.hidden = true;
-        elBallWrap.hidden = true;
-        elFinale.hidden = true;
-        elReturnBtn.hidden = true;
-        elGuide.textContent = I18N.t('s5.guideClick');
+        showIntroBall();
 
         window.addEventListener('keydown', onKeyDown);
         document.getElementById('scene-5').addEventListener('click', onStageClick);
@@ -1208,16 +1323,9 @@
       },
       onLangChange() {
         if (!active) return;
-        if (stage === 'question') elGuide.textContent = I18N.t('s5.guideClick');
-        if (stage === 'typing') {
-          elGuide.textContent = I18N.t('s5.guideType');
-          renderTypedLines();
-        }
-        if (stage === 'ball') elGuide.textContent = I18N.t('s5.guideBall');
-        if (stage === 'rebuttal') {
-          elGuide.textContent = I18N.t('s5.guideRebuttal');
-          renderRebuttal();
-        }
+        // Switching language resets Scene 5 cleanly to showing only 纸团.png
+        // so clicking 纸团.png -> #s5-paper always matches the newly selected language
+        showIntroBall();
       }
     };
   })();

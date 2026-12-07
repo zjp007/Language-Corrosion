@@ -14,7 +14,7 @@
     'Assets/images/草莓拼贴巧克力生日蛋糕.png',
     'Assets/images/粉色撕纸上的百合与纸夹.png',
     'Assets/images/黄紫星星粉色胶带便签.png',
-    'Assets/images/米色线格纸与赭色胶带.png',
+    'Assets/images/便签3.png',
     'Assets/images/五款纸艺拼贴透明素材集.png',
     'Assets/images/纸团.png'
   ];

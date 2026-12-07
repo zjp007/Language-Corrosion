@@ -94,6 +94,7 @@
         hintBuried: '[ Every true word is safely buried ]'
       },
       s5: {
+        guideIntroBall: '[ Click the crumpled paper to unfold ]',
         guideClick: '[ Click the paper or press any key to reply ]',
         guideType: '[ Type on your keyboard (or click the paper) to reply ]',
         guideBall: '[ Click the crumpled paper or wait... ]',
@@ -231,6 +232,7 @@
         hintBuried: '「所有真心话都已被妥善掩埋」'
       },
       s5: {
+        guideIntroBall: '「点击纸团展开」',
         guideClick: '「点击纸面或按任意键开始回应」',
         guideType: '「请使用键盘打字回应（或点击纸面）」',
         guideBall: '「点击纸团或静候片刻……」',
