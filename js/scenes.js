@@ -1052,7 +1052,7 @@
     let unfoldTimer = null;
     let crossfadeTimer = null;
 
-    const UNFOLD_FRAMES = Array.from({ length: 15 }, (_, i) => {
+    const UNFOLD_FRAMES = Array.from({ length: 17 }, (_, i) => {
       const num = String(i + 1).padStart(2, '0');
       return `Assets/images/paper_frames/frame_${num}.png`;
     });
@@ -1253,8 +1253,8 @@
         renderTypedLines();
 
         if (completedLines >= defenses.length) {
-          setTimeout(() => {
-            if (active && stage === 'typing') collapseToBall();
+          ballTimer = setTimeout(() => {
+            if (active && stage === 'typing') showRebuttalDirectly();
           }, 420);
         }
       } else {
@@ -1263,37 +1263,24 @@
       }
     }
 
-    function collapseToBall() {
-      stage = 'ball';
-      SoundFX.playPaperCrumple(true);
-      elPaper.classList.add('tape-snap', 'collapsing');
-      elGuide.textContent = I18N.t('s5.guideBall');
-
-      setTimeout(() => {
-        if (!active || stage !== 'ball') return;
-        elPaper.hidden = true;
-        elTyping.hidden = true;
-        elBallWrap.hidden = false;
-        if (elClockStamp) elClockStamp.hidden = false;
-
-        ballTimer = setTimeout(() => {
-          if (active && stage === 'ball') unfoldToRebuttal();
-        }, 2400);
-      }, 420);
-    }
-
-    function unfoldToRebuttal() {
-      playUnfoldAnimation(() => {
-        stage = 'rebuttal';
-        elPaper.classList.remove('tape-snap', 'collapsing');
-        elPaper.style.transform = 'scale(1) rotate(0deg) skew(0deg, 0deg)';
-        elCreases.innerHTML = '';
-        elQuestion.hidden = true;
-        elTyping.hidden = true;
-        elRebuttal.hidden = false;
-        elGuide.textContent = I18N.t('s5.guideRebuttal');
-        renderRebuttal();
-      });
+    function showRebuttalDirectly() {
+      clearAllTimers();
+      stage = 'rebuttal';
+      elBallWrap.hidden = true;
+      if (elUnfoldWrap) {
+        elUnfoldWrap.hidden = true;
+        elUnfoldWrap.classList.remove('fading-out');
+      }
+      elPaper.hidden = false;
+      elPaper.style.opacity = '1';
+      elPaper.classList.remove('tape-snap', 'collapsing');
+      elPaper.style.transform = 'scale(1) rotate(0deg) skew(0deg, 0deg)';
+      elCreases.innerHTML = '';
+      elQuestion.hidden = true;
+      elTyping.hidden = true;
+      elRebuttal.hidden = false;
+      elGuide.textContent = I18N.t('s5.guideRebuttal');
+      renderRebuttal();
     }
 
     function renderRebuttal() {
@@ -1336,9 +1323,6 @@
       } else if (stage === 'typing') {
         e.preventDefault();
         advanceTyping();
-      } else if (stage === 'ball') {
-        e.preventDefault();
-        unfoldToRebuttal();
       } else if (stage === 'rebuttal') {
         e.preventDefault();
         enterFinale();
@@ -1359,10 +1343,6 @@
         }
       } else if (stage === 'typing') {
         advanceTyping();
-      } else if (stage === 'ball') {
-        if (e.target.closest('.crumpled-ball-img')) {
-          unfoldToRebuttal();
-        }
       } else if (stage === 'rebuttal') {
         enterFinale();
       }

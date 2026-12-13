@@ -31,7 +31,9 @@
     'Assets/images/paper_frames/frame_12.png',
     'Assets/images/paper_frames/frame_13.png',
     'Assets/images/paper_frames/frame_14.png',
-    'Assets/images/paper_frames/frame_15.png'
+    'Assets/images/paper_frames/frame_15.png',
+    'Assets/images/paper_frames/frame_16.png',
+    'Assets/images/paper_frames/frame_17.png'
   ];
 
   const SCENE_THEMES = {
