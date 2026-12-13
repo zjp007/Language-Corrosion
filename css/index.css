@@ -112,13 +112,15 @@ body.theme-paper .grain-overlay {
   background: rgba(234, 234, 234, 0.85);
   pointer-events: none;
   z-index: 10000;
+  opacity: 0;
+  will-change: transform;
   transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
-  transition: width 0.22s var(--ease-cinematic),
-              height 0.22s var(--ease-cinematic),
-              background-color 0.22s ease,
-              border 0.22s ease,
-              box-shadow 0.22s ease,
-              opacity 0.25s ease;
+  transition: width 0.15s ease-out,
+              height 0.15s ease-out,
+              background-color 0.15s ease,
+              border 0.15s ease,
+              box-shadow 0.15s ease,
+              opacity 0.15s ease;
 }
 
 body.theme-light .custom-cursor,
@@ -1368,6 +1370,29 @@ body.lang-zh .s1-tokens {
 
 .crumpled-ball-img:hover {
   transform: scale(1.04) rotate(3deg);
+}
+
+/* Paper Unfolding Frame Animation */
+.paper-unfold-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.45s var(--ease-cinematic);
+}
+
+.paper-unfold-wrap.fading-out {
+  opacity: 0;
+}
+
+.paper-unfold-img {
+  width: min(500px, 76vw);
+  height: auto;
+  filter: drop-shadow(0 18px 34px rgba(45, 38, 28, 0.14));
 }
 
 .paper-finale {

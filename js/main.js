@@ -16,7 +16,22 @@
     'Assets/images/黄紫星星粉色胶带便签.png',
     'Assets/images/便签3.png',
     'Assets/images/五款纸艺拼贴透明素材集.png',
-    'Assets/images/纸团.png'
+    'Assets/images/纸团.png',
+    'Assets/images/paper_frames/frame_01.png',
+    'Assets/images/paper_frames/frame_02.png',
+    'Assets/images/paper_frames/frame_03.png',
+    'Assets/images/paper_frames/frame_04.png',
+    'Assets/images/paper_frames/frame_05.png',
+    'Assets/images/paper_frames/frame_06.png',
+    'Assets/images/paper_frames/frame_07.png',
+    'Assets/images/paper_frames/frame_08.png',
+    'Assets/images/paper_frames/frame_09.png',
+    'Assets/images/paper_frames/frame_10.png',
+    'Assets/images/paper_frames/frame_11.png',
+    'Assets/images/paper_frames/frame_12.png',
+    'Assets/images/paper_frames/frame_13.png',
+    'Assets/images/paper_frames/frame_14.png',
+    'Assets/images/paper_frames/frame_15.png'
   ];
 
   const SCENE_THEMES = {
@@ -93,8 +108,6 @@
 
   /* ---------- Custom Cursor ---------- */
   const elCursor = document.getElementById('custom-cursor');
-  let cursorX = -100, cursorY = -100;
-  let targetX = -100, targetY = -100;
 
   function setCursorMode(mode) {
     if (!elCursor) return;
@@ -104,23 +117,22 @@
 
   function initCursor() {
     if (!elCursor) return;
-    window.addEventListener('mousemove', (e) => {
-      targetX = e.clientX;
-      targetY = e.clientY;
+
+    function updateCursorPos(e) {
+      elCursor.style.opacity = '1';
+      elCursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
 
       if (!elCursor.classList.contains('is-wipe')) {
-        const interactive = e.target.closest('button, a, .hub-card, .thought-tag, .crumpled-ball-img');
+        const target = e.target && e.target.closest ? e.target : null;
+        const interactive = target && target.closest('button, a, .hub-card, .thought-tag, .crumpled-ball-img');
         elCursor.classList.toggle('is-hover', !!interactive);
       }
-    });
-
-    function animateCursor() {
-      cursorX += (targetX - cursorX) * 0.24;
-      cursorY += (targetY - cursorY) * 0.24;
-      elCursor.style.transform = `translate3d(${cursorX.toFixed(1)}px, ${cursorY.toFixed(1)}px, 0) translate(-50%, -50%)`;
-      requestAnimationFrame(animateCursor);
     }
-    requestAnimationFrame(animateCursor);
+
+    window.addEventListener('pointermove', updateCursorPos, { passive: true });
+    document.addEventListener('mouseleave', () => {
+      elCursor.style.opacity = '0';
+    });
   }
 
   /* ---------- Top Controls ---------- */
