@@ -80,7 +80,9 @@
           'I actually felt really sad that day...',
           "It feels like we're drifting apart...",
           'There are things I never dared to tell you...',
-          'I still care, even though it hurts...'
+          'I still care, even though it hurts...',
+          'Can we ever go back to how we were?',
+          'Sometimes I wish you had noticed...'
         ],
         safeWishes: [
           'Wish you happiness every day!',
@@ -89,7 +91,7 @@
           'Wishing you joy and peace!',
           'Happy Birthday! Stay smiling!'
         ],
-        hintDrag: '[ Drag the floating thoughts into the birthday card (or click) ]',
+        hintDrag: '[ Drag all floating thoughts into the cards ({n}/{total}) ]',
         hintClick: '[ Click anywhere to add more safe wishes ({n}/12) ]',
         hintBuried: '[ Every true word is safely buried ]'
       },
@@ -218,7 +220,9 @@
           '其实那天我有点难过',
           '我们好像越来越远了',
           '有些话一直没敢告诉你',
-          '哪怕心里还是有一点介意'
+          '哪怕心里还是有一点介意',
+          '我们还能回到从前吗',
+          '其实我很希望你能察觉到'
         ],
         safeWishes: [
           '祝你天天开心！',
@@ -227,7 +231,7 @@
           '岁岁常欢愉，万事皆胜意！',
           '生日快乐，永远开心！'
         ],
-        hintDrag: '「鼠标拖动周围的真实想法放入贺卡中（或点击）」',
+        hintDrag: '「将周围所有心声拖入贺卡中（{n}/{total}）」',
         hintClick: '「点击屏幕任意位置，贴满安全祝福（{n}/12）」',
         hintBuried: '「所有真心话都已被妥善掩埋」'
       },

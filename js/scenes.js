@@ -818,7 +818,9 @@
      ======================================================= */
   Scenes[4] = (function () {
     let active = false;
-    let firstDropped = false;
+    let droppedCount = 0;
+    let totalThoughts = 0;
+    let allDropped = false;
     let spamCount = 0;
     let cardWishIndex = 0;
     let draggingEl = null;
@@ -827,8 +829,8 @@
     let movedDuringDrag = false;
 
     const elStage = document.getElementById('s4-stage');
-    const elDropZone = document.getElementById('s4-drop-zone');
-    const elCardText = document.getElementById('s4-card-text');
+    const elCake = elStage.querySelector('.cake-wrapper');
+    const dropZones = Array.from(elStage.querySelectorAll('.drop-card-zone'));
     const elThoughtsLayer = document.getElementById('s4-thoughts-layer');
     const elProliferateLayer = document.getElementById('s4-proliferate-layer');
     const elHint = document.getElementById('s4-hint');
@@ -838,34 +840,115 @@
       'Assets/images/粉色撕纸上的百合与纸夹.png',
       'Assets/images/黄紫星星粉色胶带便签.png',
       'Assets/images/便签3.png',
-      'Assets/images/五款纸艺拼贴透明素材集.png'
+      'Assets/images/胶带1.png'
     ];
 
-    const TAG_POSITIONS = [
-      { left: '9%',  top: '26%' },
-      { left: '12%', top: '62%' },
-      { left: '66%', top: '66%' },
-      { left: '26%', top: '16%' }
-    ];
+    function rectsOverlapArea(a, b, gap) {
+      const g = gap || 0;
+      const ox = Math.max(0, Math.min(a.right + g, b.right + g) - Math.max(a.left - g, b.left - g));
+      const oy = Math.max(0, Math.min(a.bottom + g, b.bottom + g) - Math.max(a.top - g, b.top - g));
+      return ox * oy;
+    }
 
-    function buildThoughts() {
+    function placeRectRandomly(w, h, placedRects, cakeRect, sidePref) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const padX = 24;
+      const minY = 92;
+      const maxY = Math.max(minY + 10, vh - 82 - h);
+
+      let minX = padX;
+      let maxX = Math.max(padX + 10, vw - padX - w);
+      if (sidePref === 'left' && cakeRect) {
+        maxX = Math.max(minX + 10, cakeRect.left - 18 - w);
+      } else if (sidePref === 'right' && cakeRect) {
+        minX = Math.min(maxX - 10, cakeRect.right + 18);
+      }
+
+      let best = { x: minX, y: minY, score: Infinity };
+      const attempts = 70;
+      for (let k = 0; k < attempts; k++) {
+        const x = minX + Math.random() * Math.max(1, maxX - minX);
+        const y = minY + Math.random() * Math.max(1, maxY - minY);
+        const cand = { left: x, top: y, right: x + w, bottom: y + h };
+
+        let penalty = 0;
+        if (cakeRect) {
+          penalty += rectsOverlapArea(cand, cakeRect, 14) * 5;
+        }
+        for (let i = 0; i < placedRects.length; i++) {
+          penalty += rectsOverlapArea(cand, placedRects[i], 12);
+        }
+
+        if (penalty === 0) {
+          return { x, y, rect: cand };
+        }
+        if (penalty < best.score) {
+          best = { x, y, rect: cand, score: penalty };
+        }
+      }
+      return best;
+    }
+
+    function randomTilt(minDeg, maxDeg) {
+      const mag = minDeg + Math.random() * (maxDeg - minDeg);
+      return (Math.random() < 0.5 ? -1 : 1) * mag;
+    }
+
+    function buildAndRandomizeLayout() {
       const list = I18N.t('s4.thoughts');
+      totalThoughts = list.length;
       elThoughtsLayer.innerHTML = '';
-      list.forEach((txt, i) => {
+
+      const tags = list.map((txt, i) => {
         const tag = document.createElement('div');
         tag.className = 'thought-tag';
         tag.textContent = txt;
         tag.dataset.idx = i;
-        tag.style.left = TAG_POSITIONS[i % TAG_POSITIONS.length].left;
-        tag.style.top = TAG_POSITIONS[i % TAG_POSITIONS.length].top;
         tag.addEventListener('pointerdown', onTagPointerDown);
         elThoughtsLayer.appendChild(tag);
+        return tag;
+      });
+
+      const cakeRect = elCake ? elCake.getBoundingClientRect() : null;
+      const placed = [];
+
+      // 1. Randomly place the 4 greeting cards (2 on left, 2 on right, shuffled)
+      const shuffledZones = dropZones.slice().sort(() => Math.random() - 0.5);
+      const cardSides = ['left', 'left', 'right', 'right'].sort(() => Math.random() - 0.5);
+
+      shuffledZones.forEach((z, idx) => {
+        const rect = z.getBoundingClientRect();
+        const w = rect.width || 200;
+        const h = rect.height || 180;
+        const pos = placeRectRandomly(w, h, placed, cakeRect, cardSides[idx]);
+        z.style.left = `${pos.x.toFixed(1)}px`;
+        z.style.top = `${pos.y.toFixed(1)}px`;
+        z.style.right = 'auto';
+        z.style.bottom = 'auto';
+        z.style.setProperty('--card-rot', `${randomTilt(3, 14).toFixed(1)}deg`);
+        placed.push(pos.rect);
+      });
+
+      // 2. Randomly place all thought tags (balanced across left & right)
+      const shuffledTags = tags.slice().sort(() => Math.random() - 0.5);
+      const tagSides = shuffledTags.map((_, i) => (i % 2 === 0 ? 'left' : 'right')).sort(() => Math.random() - 0.5);
+
+      shuffledTags.forEach((tag, idx) => {
+        const rect = tag.getBoundingClientRect();
+        const w = rect.width || 220;
+        const h = rect.height || 46;
+        const pos = placeRectRandomly(w, h, placed, cakeRect, tagSides[idx]);
+        tag.style.left = `${pos.x.toFixed(1)}px`;
+        tag.style.top = `${pos.y.toFixed(1)}px`;
+        tag.style.setProperty('--tag-rot', `${randomTilt(2, 10).toFixed(1)}deg`);
+        placed.push(pos.rect);
       });
     }
 
     function updateHint() {
-      if (!firstDropped) {
-        elHint.textContent = I18N.t('s4.hintDrag');
+      if (!allDropped) {
+        elHint.textContent = I18N.t('s4.hintDrag', { n: droppedCount, total: totalThoughts });
       } else if (spamCount < 12) {
         elHint.textContent = I18N.t('s4.hintClick', { n: spamCount });
       } else {
@@ -873,28 +956,50 @@
       }
     }
 
-    function acceptThoughtIntoCard(tag) {
+    function pickTargetZoneForClick() {
+      // Prefer the first drop zone that hasn't received a wish yet, otherwise cycle
+      const unfilled = dropZones.find((z) => {
+        const content = z.querySelector('.drop-card-content');
+        return content && content.dataset.wishIdx === undefined;
+      });
+      return unfilled || dropZones[cardWishIndex % dropZones.length];
+    }
+
+    function acceptThoughtIntoCard(tag, targetZone) {
       if (!tag || tag.classList.contains('consumed')) return;
+      const zone = targetZone || pickTargetZoneForClick();
+      const cardText = zone ? zone.querySelector('.drop-card-content') : null;
+      if (!cardText) return;
+
       tag.classList.add('consumed');
       SoundFX.playCardPop();
 
       const wishes = I18N.t('s4.safeWishes');
-      elCardText.textContent = wishes[cardWishIndex % wishes.length];
-      elCardText.dataset.wishIdx = String(cardWishIndex % wishes.length);
+      const wishIdx = cardWishIndex % wishes.length;
+      cardText.textContent = wishes[wishIdx];
+      cardText.dataset.wishIdx = String(wishIdx);
       cardWishIndex++;
 
-      elCardText.classList.remove('censored-flash');
-      void elCardText.offsetWidth;
-      elCardText.classList.add('censored-flash');
+      cardText.classList.remove('censored-flash');
+      void cardText.offsetWidth;
+      cardText.classList.add('censored-flash');
 
-      firstDropped = true;
+      droppedCount++;
+      if (droppedCount >= totalThoughts) {
+        allDropped = true;
+      }
       updateHint();
     }
 
-    function isOverDropZone(x, y) {
-      const r = elDropZone.getBoundingClientRect();
-      const pad = 28;
-      return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+    function findDropZoneAt(x, y) {
+      const pad = 22;
+      for (let i = 0; i < dropZones.length; i++) {
+        const r = dropZones[i].getBoundingClientRect();
+        if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) {
+          return dropZones[i];
+        }
+      }
+      return null;
     }
 
     function onTagPointerDown(e) {
@@ -920,7 +1025,8 @@
       }
       draggingEl.style.left = `${e.clientX - dragOffset.x}px`;
       draggingEl.style.top = `${e.clientY - dragOffset.y}px`;
-      elDropZone.classList.toggle('drag-over', isOverDropZone(e.clientX, e.clientY));
+      const hovered = findDropZoneAt(e.clientX, e.clientY);
+      dropZones.forEach((z) => z.classList.toggle('drag-over', z === hovered));
     }
 
     function onPointerUp(e) {
@@ -928,35 +1034,37 @@
       const tag = draggingEl;
       draggingEl = null;
       tag.classList.remove('dragging');
-      elDropZone.classList.remove('drag-over');
+      dropZones.forEach((z) => z.classList.remove('drag-over'));
 
-      // Either dropped onto card OR simple click accessibility helper
-      if (!movedDuringDrag || isOverDropZone(e.clientX, e.clientY)) {
-        acceptThoughtIntoCard(tag);
+      const hitZone = findDropZoneAt(e.clientX, e.clientY);
+      if (hitZone) {
+        acceptThoughtIntoCard(tag, hitZone);
+      } else if (!movedDuringDrag) {
+        acceptThoughtIntoCard(tag, pickTargetZoneForClick());
       }
     }
 
-    function spawnSafeCard(clickX, clickY) {
+    function spawnSafeCard() {
       spamCount++;
       SoundFX.playCardPop();
       const wishes = I18N.t('s4.safeWishes');
-      const wishIdx = (spamCount - 1) % wishes.length;
-      const assetIdx = (spamCount - 1) % CARD_ASSETS.length;
+      const wishIdx = Math.floor(Math.random() * wishes.length);
+      const assetIdx = Math.floor(Math.random() * CARD_ASSETS.length);
       const asset = CARD_ASSETS[assetIdx];
 
       const card = document.createElement('div');
       card.className = `spam-card card-type-${assetIdx}`;
-      const rot = (Math.random() - 0.5) * 34;
+      const rot = randomTilt(4, 26);
       card.style.setProperty('--r', `${rot.toFixed(1)}deg`);
       card.dataset.wishIdx = String(wishIdx);
 
-      // Spread cards across screen while slightly biasing near click
-      const spreadX = (Math.random() * 0.78 + 0.05) * window.innerWidth;
-      const spreadY = (Math.random() * 0.72 + 0.08) * window.innerHeight;
-      const x = spamCount <= 3 ? (clickX - 110) : spreadX - 90;
-      const y = spamCount <= 3 ? (clickY - 80) : spreadY - 70;
-      card.style.left = `${Math.max(-20, Math.min(window.innerWidth - 190, x))}px`;
-      card.style.top = `${Math.max(20, Math.min(window.innerHeight - 160, y))}px`;
+      // Random position across the screen
+      const maxX = Math.max(40, window.innerWidth - 230);
+      const maxY = Math.max(60, window.innerHeight - 200);
+      const x = Math.random() * maxX;
+      const y = 30 + Math.random() * (maxY - 30);
+      card.style.left = `${x.toFixed(1)}px`;
+      card.style.top = `${y.toFixed(1)}px`;
 
       const img = document.createElement('img');
       img.src = asset;
@@ -979,9 +1087,9 @@
     }
 
     function onStageClick(e) {
-      if (!active || !firstDropped) return;
+      if (!active || !allDropped) return;
       if (e.target.closest('button') || e.target.closest('.thought-tag')) return;
-      spawnSafeCard(e.clientX, e.clientY);
+      spawnSafeCard();
     }
 
     function onReturnClick() {
@@ -991,17 +1099,24 @@
     return {
       enter() {
         active = true;
-        firstDropped = false;
+        droppedCount = 0;
+        allDropped = false;
         spamCount = 0;
         cardWishIndex = 0;
         draggingEl = null;
         elProliferateLayer.innerHTML = '';
-        elCardText.textContent = I18N.t('s4.cardPlaceholder');
-        elCardText.classList.remove('censored-flash');
-        delete elCardText.dataset.wishIdx;
+        dropZones.forEach((z) => {
+          z.classList.remove('drag-over');
+          const content = z.querySelector('.drop-card-content');
+          if (content) {
+            content.textContent = I18N.t('s4.cardPlaceholder');
+            content.classList.remove('censored-flash');
+            delete content.dataset.wishIdx;
+          }
+        });
         elReturnBtn.hidden = true;
 
-        buildThoughts();
+        buildAndRandomizeLayout();
         updateHint();
 
         window.addEventListener('pointermove', onPointerMove);
@@ -1025,11 +1140,15 @@
           if (thoughts[i]) tag.textContent = thoughts[i];
         });
         const wishes = I18N.t('s4.safeWishes');
-        if (elCardText.dataset.wishIdx !== undefined) {
-          elCardText.textContent = wishes[Number(elCardText.dataset.wishIdx) % wishes.length];
-        } else {
-          elCardText.textContent = I18N.t('s4.cardPlaceholder');
-        }
+        dropZones.forEach((z) => {
+          const content = z.querySelector('.drop-card-content');
+          if (!content) return;
+          if (content.dataset.wishIdx !== undefined) {
+            content.textContent = wishes[Number(content.dataset.wishIdx) % wishes.length];
+          } else {
+            content.textContent = I18N.t('s4.cardPlaceholder');
+          }
+        });
         elProliferateLayer.querySelectorAll('.spam-card').forEach((c) => {
           const idx = Number(c.dataset.wishIdx || '0');
           const t = c.querySelector('.spam-card-text');

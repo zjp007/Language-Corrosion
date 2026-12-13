@@ -15,6 +15,7 @@
     'Assets/images/粉色撕纸上的百合与纸夹.png',
     'Assets/images/黄紫星星粉色胶带便签.png',
     'Assets/images/便签3.png',
+    'Assets/images/胶带1.png',
     'Assets/images/五款纸艺拼贴透明素材集.png',
     'Assets/images/纸团.png',
     'Assets/images/paper_frames/frame_01.png',

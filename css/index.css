@@ -1019,23 +1019,41 @@ body.lang-zh .s1-tokens {
   opacity: 0.7;
 }
 
-/* Main Drop Card Zone */
+/* 4 Drop Card Zones around the Cake (positions randomized in JS) */
 .drop-card-zone {
   position: absolute;
-  right: clamp(28px, 11vw, 150px);
-  top: 26%;
-  width: clamp(220px, 24vw, 320px);
-  aspect-ratio: 1536 / 1024;
   z-index: 12;
   display: flex;
   align-items: center;
   justify-content: center;
+  transform: rotate(var(--card-rot, 0deg));
   transition: transform 0.25s var(--ease-cinematic), filter 0.25s ease;
 }
 
+.drop-card-zone.drop-zone-tl {
+  width: clamp(160px, 15.5vw, 215px);
+  aspect-ratio: 1 / 1;
+}
+
+.drop-card-zone.drop-zone-bl {
+  width: clamp(168px, 16.5vw, 228px);
+  aspect-ratio: 1 / 1;
+}
+
+.drop-card-zone.drop-zone-tr {
+  width: clamp(205px, 21vw, 290px);
+  aspect-ratio: 1536 / 1024;
+}
+
+.drop-card-zone.drop-zone-br {
+  width: clamp(188px, 18.5vw, 255px);
+  aspect-ratio: 800 / 669;
+}
+
 .drop-card-zone.drag-over {
-  transform: scale(1.08) rotate(-2deg);
+  transform: scale(1.08) rotate(calc(var(--card-rot, 0deg) - 2deg));
   filter: drop-shadow(0 0 22px rgba(232, 125, 155, 0.55));
+  z-index: 16;
 }
 
 .drop-card-bg {
@@ -1045,22 +1063,47 @@ body.lang-zh .s1-tokens {
   height: 100%;
   object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.1));
 }
 
 .drop-card-content {
   position: relative;
   z-index: 2;
-  width: 64%;
-  margin-right: 6%;
-  margin-bottom: 6%;
+  width: 60%;
   text-align: center;
-  font-size: clamp(14px, 1.35vw, 19px);
+  font-size: clamp(12px, 1.15vw, 16px);
   color: #4a393c;
-  line-height: 1.4;
-  padding: 8px;
+  line-height: 1.38;
+  padding: 6px;
   border: 1px dashed rgba(120, 90, 98, 0.35);
   border-radius: 6px;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   transition: all 0.25s ease;
+}
+
+.drop-zone-tl .drop-card-content {
+  width: 60%;
+  margin-top: 10%;
+  margin-left: 8%;
+}
+
+.drop-zone-bl .drop-card-content {
+  width: 58%;
+  margin-top: 10%;
+  margin-left: 6%;
+}
+
+.drop-zone-tr .drop-card-content {
+  width: 58%;
+  margin-right: 10%;
+  margin-bottom: 6%;
+}
+
+.drop-zone-br .drop-card-content {
+  width: 58%;
+  margin-top: 6%;
+  margin-right: 8%;
 }
 
 .drop-card-content.censored-flash {
@@ -1096,24 +1139,26 @@ body.lang-zh .s1-tokens {
   max-width: 260px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
   touch-action: none;
+  transform: rotate(var(--tag-rot, 0deg));
   transition: box-shadow 0.2s ease, transform 0.25s ease, opacity 0.35s ease;
 }
 
 .thought-tag:hover {
   border-color: #d94e4e;
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.12);
+  transform: scale(1.03) rotate(var(--tag-rot, 0deg));
 }
 
 .thought-tag.dragging {
   z-index: 60;
-  transform: scale(1.06) rotate(-2deg);
+  transform: scale(1.06) rotate(calc(var(--tag-rot, 0deg) * 0.4));
   box-shadow: 0 20px 36px rgba(0, 0, 0, 0.18);
   transition: none;
 }
 
 .thought-tag.consumed {
   opacity: 0;
-  transform: scale(0.6);
+  transform: scale(0.6) rotate(var(--tag-rot, 0deg));
   pointer-events: none;
 }
 
@@ -1132,6 +1177,7 @@ body.lang-zh .s1-tokens {
   display: flex;
   align-items: center;
   justify-content: center;
+  transform: rotate(var(--r, 0deg));
   animation: cardPopIn 0.42s var(--ease-cinematic) both;
 }
 
@@ -1140,9 +1186,14 @@ body.lang-zh .s1-tokens {
   aspect-ratio: 1 / 1;
 }
 
+.spam-card.card-type-2 {
+  width: clamp(190px, 20vw, 260px);
+  aspect-ratio: 800 / 669;
+}
+
 .spam-card.card-type-3 {
-  width: clamp(165px, 17vw, 220px);
-  aspect-ratio: 1092 / 1441;
+  width: clamp(185px, 19vw, 245px);
+  aspect-ratio: 1 / 1;
 }
 
 .spam-card img {
@@ -1188,8 +1239,9 @@ body.lang-zh .s1-tokens {
 }
 
 .spam-card.card-type-3 .spam-card-text {
-  max-width: 60%;
-  margin-bottom: 18%;
+  max-width: 58%;
+  margin-top: 10%;
+  margin-left: 8%;
 }
 
 @keyframes cardPopIn {
@@ -1533,11 +1585,10 @@ body.lang-zh .s1-tokens {
     margin: 0 !important;
     width: 100%;
   }
-  .drop-card-zone {
-    right: 50%;
-    transform: translateX(50%);
-    top: 62%;
-  }
+  .drop-card-zone.drop-zone-tl { width: 125px; }
+  .drop-card-zone.drop-zone-bl { width: 125px; }
+  .drop-card-zone.drop-zone-tr { width: 145px; }
+  .drop-card-zone.drop-zone-br { width: 135px; }
   .s4-hint {
     white-space: normal;
     text-align: center;
